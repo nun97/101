@@ -210,10 +210,12 @@ function commit(){
 const myTurn=()=>G&&G.phase==="play"&&me>=0&&G.turn===me;
 
 function sym(id){
- if(id==="denari")return '<circle cx="10" cy="10" r="8.5" fill="#e3b341" stroke="#8a5a00" stroke-width="1.2"/><circle cx="10" cy="10" r="4.5" fill="none" stroke="#8a5a00" stroke-width="1"/><circle cx="10" cy="10" r="1.4" fill="#8a5a00"/>';
- if(id==="coppe")return '<path d="M4.5 2.5h11c0 6-2.4 8.5-5.5 8.5S4.5 8.5 4.5 2.5z" fill="#c0392b" stroke="#6e1b14" stroke-width="1"/><rect x="9.1" y="11" width="1.8" height="5" fill="#6e1b14"/><path d="M5.5 18h9" stroke="#6e1b14" stroke-width="2" stroke-linecap="round"/>';
- if(id==="spade")return '<g transform="rotate(30 10 10)"><path d="M10 .5l2.2 12h-4.4z" fill="#dfe6ee" stroke="#1f3f73" stroke-width="1"/><rect x="4.5" y="12.5" width="11" height="2" rx="1" fill="#1f4e8c"/><rect x="9" y="14.5" width="2" height="3.5" fill="#1f4e8c"/><circle cx="10" cy="18.6" r="1.2" fill="#1f4e8c"/></g>';
- return '<g transform="rotate(20 10 10)"><path d="M10 .8c5.4 4.2 5.4 12.4 0 18.4c-5.4-6-5.4-14.2 0-18.4z" fill="#3f8f3a" stroke="#27562a" stroke-width=".8"/><path d="M10 10c3.2 3.2 3.2 6.8 0 9.2c-3.2-2.4-3.2-6 0-9.2z" fill="#c62f2f"/><path d="M10 3.5v13" stroke="#e6c34a" stroke-width="1.7" stroke-linecap="round"/></g>';
+ const G1="#f4b400",G2="#d98e00";
+ if(id==="denari"){let d="";for(let i=0;i<8;i++){const t=i*Math.PI/4;d+=`<circle cx="${(10+6.2*Math.cos(t)).toFixed(2)}" cy="${(10+6.2*Math.sin(t)).toFixed(2)}" r=".75" fill="${G2}"/>`}
+  return `<circle cx="10" cy="10" r="9" fill="${G1}" stroke="${G2}" stroke-width=".8"/><circle cx="10" cy="10" r="7.6" fill="none" stroke="${G2}" stroke-width=".6"/>${d}<circle cx="10" cy="10" r="3.4" fill="#f9cb3d" stroke="${G2}" stroke-width=".8"/><circle cx="10" cy="10" r="1.3" fill="${G2}"/>`}
+ if(id==="coppe")return `<path d="M5.2 7.2C1.8 6.4 1.6 11.6 5.6 11" fill="none" stroke="${G1}" stroke-width="1.5" stroke-linecap="round"/><path d="M14.8 7.2c3.4-.8 3.6 4.4-.4 3.8" fill="none" stroke="${G1}" stroke-width="1.5" stroke-linecap="round"/><path d="M4.8 5.6h10.4c.2 5.2-2 8.2-5.2 8.2S4.6 10.8 4.8 5.6z" fill="#d6392b"/><path d="M10 5.6h5.2c.2 5.2-2 8.2-5.2 8.2z" fill="#b82a1f"/><rect x="4.2" y="4.2" width="11.6" height="2" rx="1" fill="${G1}"/><rect x="9" y="13.6" width="2" height="3" fill="#c42f22"/><path d="M5.8 19h8.4l-1.3-2.9H7.1z" fill="#d6392b"/><rect x="5.4" y="18" width="9.2" height="1.5" rx=".7" fill="${G1}"/>`;
+ if(id==="spade")return `<path d="M8.1 3.4L10 .5l1.9 2.9V12H8.1z" fill="#1f5da8"/><path d="M10 .5l1.9 2.9V12H10z" fill="#123f78"/><path d="M3.6 12h12.8l-.8 2.2H4.4z" fill="${G1}"/><rect x="8.9" y="14.2" width="2.2" height="3.6" fill="${G2}"/><circle cx="10" cy="18.6" r="1.3" fill="${G1}"/>`;
+ return `<path d="M10 .7c3.4 0 4.6 2.7 4.4 6.4l-.8 5.3H6.4l-.8-5.3C5.4 3.4 6.6.7 10 .7z" fill="#3f9a3a"/><path d="M10 .7c3.4 0 4.6 2.7 4.4 6.4l-.8 5.3H10z" fill="#2c7a2b"/><rect x="5.8" y="11.4" width="8.4" height="2.6" rx="1.3" fill="${G1}"/><path d="M8.7 14h2.6l-.5 4.1H9.2z" fill="${G2}"/><circle cx="10" cy="18.7" r="1.1" fill="${G1}"/>`;
 }
 const suitSVG=(id,z)=>`<svg width="${z}" height="${z}" viewBox="0 0 20 20" style="vertical-align:middle">${sym(id)}</svg>`;
 const put=(id,x,y,z,r)=>`<g transform="translate(${x-z/2} ${y-z/2}) scale(${z/20}) rotate(${r||0} 10 10)">${sym(id)}</g>`;
@@ -241,7 +243,7 @@ function fig(r,su){
 }
 function cardHTML(c){
  const s=suit(c.s),L=String(c.r);
- const body=c.r<=7?PIP[c.r].map(p=>put(c.s,p[0],p[1],c.r===1?30:c.r>=6?13:15,p[2])).join(""):`<rect x="9" y="15" width="42" height="62" rx="3" fill="${s.c}" fill-opacity=".07" stroke="${s.c}" stroke-width="1"/>`+fig(c.r,c.s);
+ const body=c.r<=7?PIP[c.r].map(p=>put(c.s,p[0],p[1],c.r===1?34:c.r>=6?16:20,p[2])).join(""):`<rect x="9" y="15" width="42" height="62" rx="3" fill="${s.c}" fill-opacity=".07" stroke="${s.c}" stroke-width="1"/>`+fig(c.r,c.s);
  const idx=`<text x="5" y="12" font-size="10" font-weight="700" font-family="Georgia,serif" fill="${s.c}">${L}</text>`;
  return `<div class="card sv"><svg viewBox="0 0 60 92">${idx}<g transform="rotate(180 30 46)">${idx}</g>${body}</svg></div>`;
 }
