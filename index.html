@@ -78,6 +78,7 @@ main{max-width:1050px;margin:auto;padding:14px}
 <section id="game" class="hidden">
 <div class="panel row" style="justify-content:space-between"><strong id="turnInfo"></strong><span id="deckInfo" class="muted"></span></div>
 <div class="panel"><div class="scores" id="scores"></div></div>
+<div class="panel" id="lastAct" style="font-size:18px;font-weight:700;color:#f7e9c2;text-align:center;min-height:52px"></div>
 <div class="panel table">
 <div><div class="muted">Ultima carta</div><div id="discardTop"></div><div class="suit-now" id="suitNow"></div></div>
 <div><div class="muted">MAZZO</div><div class="card back">101</div><div class="muted" id="drawCount"></div></div>
@@ -96,7 +97,7 @@ main{max-width:1050px;margin:auto;padding:14px}
 <li>Asso: il giocatore successivo salta il turno (in 2 giocatori tocca di nuovo a te). 2: il successivo pesca 2 carte, ma può rispondere con un altro 2 e la penalità si somma (+4, +6…); chi non ha un 2 pesca tutto e perde il turno. 3: cambia il giro (in 2 giocatori vale come uno stop).</li>
 <li>Chi resta senza carte chiude la mano. Gli altri sommano i punti delle carte rimaste: Asso 1, numeri il loro valore, Donna 8, Re 10, Cavallo 25.</li>
 <li>UNO: quando resti con una sola carta devi premere il pulsante UNO! entro 3 secondi, altrimenti peschi 2 carte di penalità.</li>
-<li>Arrivare esattamente a 101 azzera il proprio totale; superare 101 fa perdere la partita.</li>
+<li>Arrivare esattamente a 101 azzera il proprio totale; chi supera 101 è eliminato e la partita continua con gli altri, fino a che ne resta uno solo: è il vincitore.</li>
 <li>Online: i posti non occupati da persone vengono presi dai bot, gestiti dal dispositivo di chi ha creato la stanza.</li>
 </ul>
 <p class="muted">Punti: Asso 1, numeri il loro valore, Donna (8) 8, Re 10, Cavallo 25.</p>
@@ -118,6 +119,8 @@ const suit=id=>SU.find(s=>s.id===id);
 let G=null,me=-1,online=false,code="",uid="",hostUid="",members=[],botT=null,choosing=null;
 let peer=null,hostConn=null,conns={};
 const ROOM_PREFIX="napoletano101-room-";
+const TURN={username:"openrelayproject",credential:"openrelayproject"};
+const PEER_CFG={config:{iceServers:[{urls:"stun:stun.l.google.com:19302"},{urls:"stun:stun1.l.google.com:19302"},{urls:"stun:global.stun.twilio.com:3478"},{urls:"turn:openrelay.metered.ca:80",...TURN},{urls:"turn:openrelay.metered.ca:443",...TURN},{urls:"turn:openrelay.metered.ca:443?transport=tcp",...TURN}]}};
 
 function shuffle(a){for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]]}return a}
 function mkDeck(){const a=[];for(const s of SU)for(let r=1;r<=10;r++)a.push({s:s.id,r});return shuffle(a)}
@@ -126,24 +129,27 @@ const cur=()=>G.players[G.turn];
 const topCard=()=>G.x[G.x.length-1];
 function canPlay(c){if(G.pend>0)return c.r===2;return c.s===G.suit||c.r===topCard().r||c.r===9}
 
-function newGame(players){G={players:players.map(p=>({n:p.n,t:p.t,u:p.u||"",h:[],sc:0})),round:1,ver:0,log:[],phase:"play",turn:0,drew:false};deal(true)}
+function newGame(players){G={players:players.map(p=>({n:p.n,t:p.t,u:p.u||"",h:[],sc:0,out:false})),round:1,ver:0,log:[],phase:"play",turn:0,drew:false};deal(true)}
 function deal(first){
   G.d=mkDeck();G.x=[];G.pend=0;G.dir=1;G.unoP=-1;G.skip=false;G.drew=false;G.phase="play";G.msg="";
   for(const p of G.players)p.h=[];
-  for(let k=0;k<5;k++)for(const p of G.players)p.h.push(G.d.pop());
+  for(let k=0;k<5;k++)for(const p of G.players)if(!p.out)p.h.push(G.d.pop());
   let c;do{c=G.d.pop()}while([1,2,3,9].includes(c.r));
   G.x.push(c);G.suit=c.s;
-  G.turn=first?0:(G.turn+1)%G.players.length;
+  G.turn=first?0:step(G.turn,1);
   lg("Inizia la mano "+G.round+".");
 }
 function takeCard(){if(!G.d.length){if(G.x.length<=1)return mkDeck().pop();const t=G.x.pop();G.d=shuffle(G.x);G.x=[t]}return G.d.pop()}
 const md=(a,n)=>((a%n)+n)%n;
-function advance(){const n=G.players.length,d=G.dir||1;G.drew=false;if(G.skip){G.skip=false;lg(G.players[md(G.turn+d,n)].n+" salta il turno.");G.turn=md(G.turn+2*d,n)}else G.turn=md(G.turn+d,n)}
+const alive=()=>G.players.filter(p=>!p.out);
+function step(from,d){const n=G.players.length;let i=from;for(let k=0;k<n;k++){i=md(i+d,n);if(!G.players[i].out)return i}return from}
+function advanceOLD(){const n=G.players.length,d=G.dir||1;G.drew=false;if(G.skip){G.skip=false;lg(G.players[md(G.turn+d,n)].n+" salta il turno.");G.turn=md(G.turn+2*d,n)}else G.turn=md(G.turn+d,n)}
 
+function advance(){const d=G.dir||1;G.drew=false;if(G.skip){G.skip=false;const sk=step(G.turn,d);lg(G.players[sk].n+" salta il turno.");G.turn=step(sk,d)}else G.turn=step(G.turn,d)}
 function doPlay(i,s){
   const p=cur(),c=p.h.splice(i,1)[0];G.x.push(c);G.suit=s;
   lg(p.n+" gioca "+RN[c.r-1]+" di "+suit(c.s).n+(c.r===9?" e sceglie "+suit(s).n:"")+".");
-  if(c.r===1)G.skip=true;if(c.r===2)G.pend+=2;if(c.r===3){if(G.players.length===2)G.skip=true;else G.dir=-(G.dir||1);lg("Cambio giro!")}
+  if(c.r===1)G.skip=true;if(c.r===2)G.pend+=2;if(c.r===3){if(alive().length===2)G.skip=true;else G.dir=-(G.dir||1);lg("Cambio giro!")}
   const idx=G.turn;
   if(!p.h.length){G.unoP=-1;closeHand(p)}
   else{if(p.h.length===1&&p.t==="h"){G.unoP=idx;G.unoT=Date.now()}advance()}
@@ -157,14 +163,14 @@ function doDraw(){
 }
 function closeHand(w){
   const lost=[];
-  for(const p of G.players){if(p===w)continue;const t=p.h.reduce((a,c)=>a+pts(c),0);p.sc+=t;lost.push(p.n+" +"+t)}
+  for(const p of G.players){if(p===w||p.out)continue;const t=p.h.reduce((a,c)=>a+pts(c),0);p.sc+=t;lost.push(p.n+" +"+t)}
   lg(w.n+" chiude! "+lost.join(" · "));
-  const bust=G.players.find(p=>p.sc>101);
-  if(bust){G.phase="over";G.msg=bust.n+" ha superato 101 ("+bust.sc+") e perde la partita. "+w.n+" ha chiuso l’ultima mano."}
-  else{
-    for(const p of G.players)if(p.sc===101){p.sc=0;lg(p.n+" arriva a 101 esatti: torna a 0!")}
-    G.phase="roundEnd";G.msg=w.n+" ha chiuso la mano. "+lost.join(" · ")
-  }
+  const out=[];
+  for(const p of G.players){if(!p.out&&p.sc>101){p.out=true;p.h=[];out.push(p.n);lg(p.n+" supera 101 ("+p.sc+"): eliminato!")}}
+  for(const p of G.players){if(!p.out&&p.sc===101){p.sc=0;lg(p.n+" arriva a 101 esatti: torna a 0!")}}
+  const left=alive();
+  if(left.length<=1){G.phase="over";const v=left[0]||w;G.msg=v.n+" vince la partita!"+(out.length?" Eliminati: "+out.join(", ")+".":"")}
+  else{G.phase="roundEnd";G.msg=w.n+" ha chiuso la mano. "+lost.join(" · ")+(out.length?" — Eliminati: "+out.join(", ")+". La partita continua con "+left.length+" giocatori.":"")}
 }
 function nextRound(){G.round++;deal(false);commit()}
 
@@ -180,7 +186,7 @@ function botMove(){
   else{advance();commit()}
 }
 const isHost=()=>!online||hostUid===uid;
-function schedule(){clearTimeout(botT);if(!G||G.phase!=="play")return;if(cur().t==="b"&&isHost())botT=setTimeout(botMove,800)}
+function schedule(){clearTimeout(botT);if(!G||G.phase!=="play")return;if(cur().t==="b"&&isHost())botT=setTimeout(botMove,1800+Math.random()*900)}
 
 function broadcastState(){
   if(!online||!isHost())return;
@@ -247,9 +253,10 @@ function render(){
   $("drawCount").textContent=G.d.length+" carte";
   $("discardTop").innerHTML=cardHTML(topCard());
   $("suitNow").innerHTML="Seme attivo: "+suitSVG(G.suit,18)+" "+suit(G.suit).n;
-  $("scores").innerHTML=G.players.map((x,i)=>`<div class="score ${i===G.turn&&G.phase==="play"?"active":""}">${esc(x.n)}${i===me?" (tu)":""}: <b>${x.sc}</b> pt · ${x.h.length} carte</div>`).join("");
+  $("scores").innerHTML=G.players.map((x,i)=>`<div class="score ${i===G.turn&&G.phase==="play"&&!x.out?"active":""}" ${x.out?'style="opacity:.45;text-decoration:line-through"':""}>${esc(x.n)}${i===me?" (tu)":""}: <b>${x.sc}</b> pt · ${x.out?"ELIMINATO":x.h.length+" carte"}</div>`).join("");
+  $("lastAct").textContent=G.log[0]||"";
   const mp=me>=0?G.players[me]:null;
-  $("handTitle").textContent=mp?"La tua mano ("+mp.h.length+")":"Stai guardando la partita";
+  $("handTitle").textContent=mp&&mp.out?"Sei stato eliminato: guardi la partita":mp?"La tua mano ("+mp.h.length+")":"Stai guardando la partita";
   $("hand").innerHTML=mp?mp.h.map((c,i)=>`<div data-i="${i}" class="hc ${mine&&canPlay(c)?"ok":""}">${cardHTML(c)}</div>`).join(""):"";
   $("hand").querySelectorAll(".hc").forEach(el=>el.onclick=()=>onPlay(+el.dataset.i));
   $("drawBtn").textContent=G.pend?"Pesca "+G.pend:"Pesca";
@@ -336,7 +343,8 @@ $("createBtn").onclick=()=>{
   code=makeRoomCode();
   online=true;
   $("onlineNote").textContent="Creazione stanza "+code+"…";
-  peer=new Peer(ROOM_PREFIX+code);
+  peer=new Peer(ROOM_PREFIX+code,PEER_CFG);
+  peer.on("disconnected",()=>{try{peer.reconnect()}catch(e){}});
   peer.on("open",id=>{
     uid=id;hostUid=id;
     members=[{u:uid,n:myName(),t:Date.now()}];
@@ -377,11 +385,14 @@ $("joinBtn").onclick=()=>{
   if(peer)try{peer.destroy()}catch(e){}
   code=c;online=true;
   $("onlineNote").textContent="Connessione alla stanza "+code+"…";
-  peer=new Peer();
+  peer=new Peer(undefined,PEER_CFG);
   peer.on("open",id=>{
     uid=id;
     hostConn=peer.connect(ROOM_PREFIX+code,{reliable:true});
+    const to=setTimeout(()=>{if(hostConn&&!hostConn.open)$("onlineNote").textContent="Non riesco a collegarmi alla stanza. Controlla il codice, che chi l’ha creata abbia la pagina aperta, e prova a cambiare rete (Wi-Fi o dati).";},15000);
+    hostConn.on("error",()=>{$("onlineNote").textContent="Errore nel collegamento alla stanza. Riprova."});
     hostConn.on("open",()=>{
+      clearTimeout(to);
       hostUid=ROOM_PREFIX+code;
       hostConn.send({type:"join",name:myName()});
       renderLobby();
@@ -404,13 +415,14 @@ $("joinBtn").onclick=()=>{
     });
   });
   peer.on("error",err=>{
-    $("onlineNote").textContent="Stanza non trovata o errore: "+err.type;
+    $("onlineNote").textContent=(err.type==="peer-unavailable"?"Stanza non trovata: controlla il codice e che chi l’ha creata abbia la pagina aperta.":"Errore di connessione: "+err.type);
     online=false;
   });
 };
 
 $("startBtn").onclick=()=>{
-  if(hostUid!==uid||members.length<1)return;
+  if(hostUid!==uid)return;
+  if(members.length<2){$("lobbyNote").textContent="Aspetta che almeno un’altra persona entri nella stanza.";return}
   const hs=members.slice(0,4).map(m=>({n:m.n,t:"h",u:m.u}));
   const seats=Math.min(4,Math.max(+$("seats").value,hs.length,2));
   const ps=hs.slice();for(let i=1;ps.length<seats;i++)ps.push({n:"Bot "+i,t:"b"});
