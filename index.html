@@ -153,6 +153,8 @@ button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #a9822f}
 <li>Si gioca una carta dello stesso seme o dello stesso valore dell’ultima. Il Cavallo si gioca sempre e fa scegliere il seme.</li>
 <li>Se non puoi giocare, peschi una carta: se è giocabile puoi calarla, altrimenti il turno passa. Dopo aver pescato puoi anche passare.</li>
 <li>Asso: il giocatore successivo salta il turno (in 2 giocatori tocca di nuovo a te). 2: il successivo pesca 2 carte, ma può rispondere con un altro 2 e la penalità si somma (+4, +6…); chi non ha un 2 pesca tutto e poi può giocare normalmente nello stesso turno. 3: cambia il giro (in 2 giocatori vale come uno stop).</li>
+<li>Non si può chiudere con un Asso o con un 3: se resta solo quella carta puoi calarla (l’effetto vale lo stesso), ma poi peschi una carta e la mano non si chiude.</li>
+<li>Se chiudi con un 2, il giocatore dopo di te pesca la penalità (+2, o di più se erano cumulati) e quelle carte contano nei punti.</li>
 <li>Chi resta senza carte chiude la mano. Gli altri sommano i punti delle carte rimaste: Asso 1, numeri il loro valore, Donna 8, Re 10, Cavallo 25.</li>
 <li>UNO: quando resti con una sola carta devi premere il pulsante UNO! entro 3 secondi, altrimenti peschi 2 carte di penalità.</li>
 <li>Arrivare esattamente a 101 azzera il proprio totale; chi supera 101 è eliminato e la partita continua con gli altri, fino a che ne resta uno solo: è il vincitore.</li>
@@ -254,7 +256,10 @@ function doPlay(i,s){
   lg(p.n+" gioca "+RN[c.r-1]+" di "+suit(c.s).n+(c.r===9?" e sceglie "+suit(s).n:"")+".");
   if(c.r===1)G.skip=true;if(c.r===2)G.pend+=2;if(c.r===3){if(alive().length===2)G.skip=true;else G.dir=-(G.dir||1);lg("Cambio giro!")}
   const idx=G.turn;G.pc=(G.pc||0)+1;G.lp=idx;
-  if(!p.h.length){G.unoP=-1;closeHand(p)}
+  if(!p.h.length&&(c.r===1||c.r===3)){p.h.push(takeCard());G.dc=(G.dc||0)+1;G.ld=idx;G.ldn=1;lg(p.n+" non può chiudere con "+(c.r===1?"l’Asso":"il 3")+": pesca una carta.")}
+  if(!p.h.length){G.unoP=-1;
+    if(c.r===2&&G.pend>0){const v=G.players[step(idx,G.dir||1)],n=G.pend;for(let k=0;k<n;k++)v.h.push(takeCard());G.pend=0;G.dc=(G.dc||0)+1;G.ld=G.players.indexOf(v);G.ldn=n;lg(p.n+" chiude con un 2: "+v.n+" pesca "+n+" carte che contano nei punti.")}
+    closeHand(p)}
   else{if(p.h.length===1&&p.t==="h"){G.unoP=idx;G.unoT=Date.now()}advance()}
   commit();
 }
