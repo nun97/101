@@ -107,6 +107,13 @@ button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #a9822f}
 #confetti{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:50}
 .cf{position:absolute;top:-24px;width:9px;height:14px;opacity:.95;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(112vh) rotate(900deg)}}
+body{min-height:100vh;min-height:100dvh}
+main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+.overlay{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dialog{margin:auto}
+.hand{padding:26px 6px 28px}
+#opts{max-height:55vh}
+.opt{max-width:100%;overflow-x:auto}
 </style>
 </head>
 <body>
