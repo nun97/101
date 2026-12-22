@@ -108,7 +108,14 @@ button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #a9822f}
 .cf{position:absolute;top:-24px;width:9px;height:14px;opacity:.95;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(112vh) rotate(900deg)}}
 </style>
-<style>.felt{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;min-height:150px}.opt{display:flex;gap:6px;background:#0a3d2e}#opts{justify-content:center;max-height:60vh;overflow:auto}</style>
+<style>.felt{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;min-height:150px}.opt{display:flex;gap:6px;background:#0a3d2e}#opts{justify-content:center;max-height:60vh;overflow:auto}body{min-height:100vh;min-height:100dvh}
+main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
+.overlay{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
+.dialog{margin:auto}
+.hand{padding:26px 6px 28px}
+#opts{max-height:55vh}
+.opt{max-width:100%;overflow-x:auto}
+</style>
 </head>
 <body>
 <header><a class="menu" href="index.html" onclick="return typeof G==='undefined'||!G||confirm('Uscire dalla partita e tornare al menu?')">⌂ Menu</a><h1>Cirulla 51</h1><button class="secondary hidden" id="leaveBtn">Esci</button></header>
