@@ -49,7 +49,6 @@ main{max-width:1050px;margin:auto;padding:14px}
 .rules li{margin:5px 0}
 .code{font-family:Georgia,serif;font-size:34px;letter-spacing:6px;color:var(--gold)}
 @media(max-width:600px){main{padding:10px}.card{width:64px;height:100px}.card .ce{font-size:24px}.card.im{height:109px}.table{min-height:140px}}
-.menu{color:#f7e2a0;text-decoration:none;font-weight:700;padding:8px 12px;border:1px solid #ffffff44;border-radius:10px;background:#ffffff1c;white-space:nowrap}.menu:hover{background:#ffffff30}
 </style>
 <style>
 body{background:radial-gradient(ellipse at 50% 25%,#0b7a55 0%,#075b40 42%,#032e20 100%) fixed;background-color:#043a28}
@@ -108,17 +107,31 @@ button:active:not(:disabled){transform:translateY(3px);box-shadow:0 0 0 #a9822f}
 .cf{position:absolute;top:-24px;width:9px;height:14px;opacity:.95;animation:fall linear forwards}
 @keyframes fall{to{transform:translateY(112vh) rotate(900deg)}}
 </style>
-<style>.felt{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;min-height:150px}.opt{display:flex;gap:6px;background:#0a3d2e}#opts{justify-content:center;max-height:60vh;overflow:auto}body{min-height:100vh;min-height:100dvh}
-main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
-.overlay{align-items:flex-start;overflow-y:auto;-webkit-overflow-scrolling:touch}
-.dialog{margin:auto}
-.hand{padding:26px 6px 28px}
-#opts{max-height:55vh}
-.opt{max-width:100%;overflow-x:auto}
+<style>.felt{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;align-items:center;min-height:150px}.opt{display:flex;gap:6px;background:#0a3d2e}#opts{justify-content:center;max-height:60vh;overflow:auto}</style>
+<style>
+#game .panel{padding:8px 10px;margin:6px 0;border-radius:12px}
+#scores{display:grid;grid-template-columns:1fr 1fr;gap:6px}
+#scores .score{display:grid;grid-template-columns:1fr auto;gap:0 6px;padding:5px 9px;min-width:0}
+#scores .tn{overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#scores b{font-size:18px;color:var(--gold)}#scores small{grid-column:1/-1;opacity:.75}
+#lastAct{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;min-height:72px;font-size:14px}
+#lastAct .card{width:34px;height:56px;border-radius:5px}#lastAct .nb{display:none}#lastAct .sc{color:var(--gold)}
+#tab{min-height:130px}
+.mine .hand{justify-content:center;min-height:0;padding:14px 4px 4px}
+@media(max-width:600px){
+header{padding:6px 12px}h1{font-size:22px}header button{padding:6px 10px}
+main{padding:6px}
+#game .card{width:58px;height:96px}
+#game #lastAct .card{width:32px;height:53px}
+#tab{min-height:110px;gap:6px}
+.mine{position:sticky;bottom:env(safe-area-inset-bottom,0px);z-index:3}
+.mine .hand .card{width:74px;height:122px}
+}
 </style>
+<style>.tc{display:inline-flex}.tc.new{animation:popin .5s cubic-bezier(.2,1.3,.4,1) both}#msg{animation:pop .3s 1.2s both}</style>
 </head>
 <body>
-<header><a class="menu" href="index.html" onclick="return typeof G==='undefined'||!G||confirm('Uscire dalla partita e tornare al menu?')">⌂ Menu</a><h1>Cirulla 51</h1><button class="secondary hidden" id="leaveBtn">Esci</button></header>
+<header><h1>Cirulla 51</h1><button class="secondary hidden" id="leaveBtn">Esci</button></header>
 <main>
 <section id="setup" class="panel">
 <h2 style="margin-top:0">Nuova partita</h2>
@@ -145,12 +158,11 @@ main{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 <section id="game" class="hidden">
 <div class="panel row" style="justify-content:space-between"><strong id="turnInfo"></strong><span id="deckInfo" class="muted"></span></div>
 <div class="panel"><div class="scores" id="scores"></div></div>
-<div class="panel" id="lastAct" style="font-weight:700;text-align:center"></div>
+<div class="panel" id="lastAct"></div>
 <div class="panel table" style="display:block"><div class="felt" id="tab"></div></div>
-<div class="panel"><strong>Ultima giocata</strong><div class="felt" id="last"></div></div>
 <div id="open"></div>
-<div class="panel"><div class="row"><strong>La tua mano</strong><button id="knockBtn" class="uno hidden">Bussa!</button></div><div class="hand" id="hand"></div></div>
-<div class="panel"><strong>Registro</strong><div class="log" id="log"></div></div>
+<div class="panel mine"><div class="row" style="justify-content:space-between"><strong>La tua mano</strong><button id="knockBtn" class="uno hidden">Bussa!</button></div><div class="hand" id="hand"></div></div>
+<details class="panel"><summary>Registro</summary><div class="log" id="log"></div></details>
 </section>
 <details class="panel rules"><summary>Regole</summary><ul>
 <li>40 carte napoletane, 3 a testa e 4 in tavola. Finite le carte in mano se ne danno altre 3. In 4 si gioca a coppie (posti opposti).</li>
@@ -278,7 +290,7 @@ function play(hi,opt){
   }else G.tab.push(c);
   const end=!G.d.length&&G.players.every(x=>!x.h.length);
   if(got.length&&!G.tab.length&&!end){scopa=true;t.scope++}
-  G.lm={p:i,c,got,scopa};
+  G.lm={p:i,c,got,scopa};G.mv=(G.mv||0)+1;
   lg(p.n+(got.length?" con "+nm(c)+" prende "+got.map(nm).join(", ")+(scopa?": SCOPA!":"."):" cala "+nm(c)+"."));
   G.turn=next(i);
   if(G.players.every(x=>!x.h.length)){if(G.d.length)give();else endHand()}
@@ -401,21 +413,47 @@ function commit(){
   else{if(hostConn&&hostConn.open)hostConn.send({type:"state",state:G});render()}
 }
 const row=a=>a.map(cardHTML).join("");
+const pv={mv:0,hand:0,ids:"",tab:[]};
+const kid=c=>c.s+c.r;
+function mid(el){const r=el.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}}
+function ghost(c,from,via,to,delay,w){
+  const g=document.createElement("div");g.innerHTML=cardHTML(c);
+  g.style.cssText="position:fixed;left:0;top:0;z-index:40;pointer-events:none;opacity:0";$("game").appendChild(g);
+  const W=g.firstChild.offsetWidth/2,H=g.firstChild.offsetHeight/2,t=(q,s,r)=>`translate(${q.x-W}px,${q.y-H}px) scale(${s}) rotate(${r}deg)`;
+  g.animate([{transform:t(from,1,-14),opacity:1},{transform:t(via,1.15,4),opacity:1,offset:.3},{transform:t(via,1.1,w),opacity:1,offset:.65},{transform:t(to,.35,20),opacity:.2}],{duration:1500,delay,easing:"ease-in-out",fill:"forwards"}).onfinish=()=>g.remove();
+}
+function moveFx(){
+  const l=G.lm,chip=$("scores").children[team(l.p)],table=mid($("tab"));
+  const from=mid(l.p===me?$("hand"):chip),to=mid(chip);
+  if(l.got.length){
+    ghost(l.c,from,{x:table.x-40,y:table.y},to,0,-6);
+    l.got.forEach((c,i)=>{const at=pv.tab[kid(c)]||table;ghost(c,at,at,to,i*60,6)});
+  }else{
+    const el=$("tab").querySelector('[data-k="'+kid(l.c)+'"]');if(!el)return;
+    const a=mid(el);el.animate([{transform:`translate(${from.x-a.x}px,${from.y-a.y}px) rotate(-25deg) scale(.8)`},{transform:"none"}],{duration:550,easing:"cubic-bezier(.2,.8,.3,1)"});
+  }
+}
+function dealFx(els){els.forEach((el,i)=>{const a=mid($("deckInfo")),b=mid(el);el.style.setProperty("--dx",a.x-b.x+"px");el.style.setProperty("--dy",a.y-b.y+"px");el.style.animationDelay=i*110+"ms";el.classList.add("deal")})}
 function render(){
-  if(!G)return;const mine=myTurn(),mp=G.players[me],cur=G.players[G.turn];
+  if(!G)return;
+ pv.tab={};for(const e of $("tab").querySelectorAll("[data-k]"))pv.tab[e.dataset.k]=mid(e);
+ const mine=myTurn(),mp=G.players[me],cur=G.players[G.turn];
   $("turnInfo").textContent=G.phase!=="play"?"Fine mano":mine?"Tocca a te":"Turno di "+cur.n;
   $("deckInfo").textContent="Mano "+G.hand+" · mazzo: "+G.d.length+" carte";
-  $("scores").innerHTML=G.teams.map((t,i)=>`<div class="score ${G.phase==="play"&&team(G.turn)===i?"active":""}"><span class="sinfo"><span>${esc(t.n)}${me>=0&&team(me)===i?" (tu)":""}</span><span class="bar"><i style="width:${Math.min(100,t.sc/.51)}%;background:#e5c477"></i></span><span class="muted"><b>${t.sc}</b>/51 · scope ${t.scope} · prese ${t.cap.length}</span></span></div>`).join("");
-  $("lastAct").textContent=G.log[0]||"";
-  $("tab").innerHTML=G.tab.length?row(G.tab):'<span class="muted">Tavolo vuoto</span>';
+  $("scores").innerHTML=G.teams.map((t,i)=>`<div class="score ${G.phase==="play"&&team(G.turn)===i?"active":""}"><span class="tn">${esc(t.n)}${me>=0&&team(me)===i?" (tu)":""}</span><b>${t.sc}</b><small>scope ${t.scope} · prese ${t.cap.length}</small></div>`).join("");
+   $("tab").innerHTML=G.tab.length?G.tab.map(c=>`<div class="tc" data-k="${kid(c)}">${cardHTML(c)}</div>`).join(""):'<span class="muted">Tavolo vuoto</span>';
   const l=G.lm;
-  $("last").innerHTML=l?`<span class="muted">${esc(G.players[l.p].n)}:</span>${l.c?cardHTML(l.c):""}${l.got.length?'<span class="muted">prende</span>'+row(l.got):""}`:"";
+  $("lastAct").innerHTML=l?`<b>${esc(G.players[l.p].n)}</b>${l.c?cardHTML(l.c):""}<span>${l.got.length?"prende":"cala"}</span>${row(l.got)}${l.scopa?'<b class="sc">SCOPA!</b>':""}`:esc(G.log[0]||"");
   $("open").innerHTML=G.players.map((p,i)=>i!==me&&p.k&&p.h.length?`<div class="hand"><span class="muted">Carte scoperte di ${esc(p.n)}</span>${row(p.h)}</div>`:"").join("");
-  $("hand").innerHTML=mp?mp.h.map((c,i)=>`<div class="hc ${mine?"ok":""}" data-i="${i}">${cardHTML(c)}</div>`).join(""):"";
+  $("hand").innerHTML=mp?mp.h.map((c,i)=>`<div class="hc ${mine?"ok":"dim"}" data-k="${kid(c)}" data-i="${i}">${cardHTML(c)}</div>`).join(""):"";
   [...$("hand").children].forEach(e=>e.onclick=()=>pick(+e.dataset.i));
   $("knockBtn").classList.toggle("hidden",!(mine&&!mp.k&&accuso(mp.h)));
   $("log").innerHTML=G.log.map(x=>"<div>"+esc(x)+"</div>").join("");
-  const end=G.phase!=="play";$("msg").classList.toggle("hidden",!end);
+  const ids=mp?mp.h.map(kid):[],fresh=[...$("hand").children].filter(e=>!pv.ids.includes(e.dataset.k));
+ if(fresh.length)dealFx(fresh);pv.ids=ids.join();
+ for(const e of $("tab").querySelectorAll("[data-k]"))if(!pv.tab[e.dataset.k]&&(!G.lm||!G.lm.c||kid(G.lm.c)!==e.dataset.k))e.classList.add("new");
+ if((G.mv||0)!==pv.mv){if(G.mv&&G.lm&&G.lm.c){moveFx();$("lastAct").classList.remove("flash");void $("lastAct").offsetWidth;$("lastAct").classList.add("flash")}pv.mv=G.mv||0}
+ const end=G.phase!=="play";$("msg").classList.toggle("hidden",!end);
   if(end){
     $("msgT").textContent=G.win>=0?"🏆 Vince "+G.teams[G.win].n:"Mano conclusa";
     $("msgP").innerHTML='<table class="res"><tr><th></th>'+G.teams.map(t=>"<th>"+esc(t.n)+"</th>").join("")+"</tr>"+G.res.map(r=>"<tr><td>"+r[0]+"</td>"+r[1].map(v=>"<td>"+(v||"–")+"</td>").join("")+"</tr>").join("")+"<tr class='champ'><td>Totale</td>"+G.teams.map(t=>"<td>"+t.sc+"</td>").join("")+"</tr></table>";
@@ -442,7 +480,7 @@ $("knockBtn").onclick=()=>{
 };
 function showGame(){["setup","lobby"].forEach(x=>$(x).classList.add("hidden"));$("game").classList.remove("hidden");$("leaveBtn").classList.remove("hidden")}
 function leave(){
-  clearTimeout(botT);if(peer){try{peer.destroy()}catch(e){}peer=null}
+  clearTimeout(botT);pv.mv=0;pv.ids="";if(peer){try{peer.destroy()}catch(e){}peer=null}
   hostConn=null;conns={};G=null;me=-1;online=false;code="";hostUid="";uid="";members=[];closeAsk();
   ["game","lobby","msg"].forEach(x=>$(x).classList.add("hidden"));$("setup").classList.remove("hidden");$("leaveBtn").classList.add("hidden");
 }
