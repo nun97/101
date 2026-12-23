@@ -129,6 +129,15 @@ main{padding:6px}
 }
 </style>
 <style>.tc{display:inline-flex}.tc.new{animation:popin .5s cubic-bezier(.2,1.3,.4,1) both}#msg{animation:pop .3s 1.2s both}</style>
+<style>
+.board{display:flex;align-items:center;gap:8px}.board .felt{flex:1}
+#deckEl{display:flex;flex-direction:column;align-items:center;gap:4px}#deckEl small{font-size:11px;opacity:.8}
+#game #deckEl .card{margin:0;box-shadow:3px 3px 0 #0006}
+#scores .score{grid-template-columns:auto 1fr auto;align-items:center}
+#scores .av{width:24px;height:24px;font-size:12px}
+#scores .bar{grid-column:1/-1;height:5px;margin:3px 0}#scores .bar i{display:block;height:100%;background:var(--gold)}
+@media(max-width:600px){#game #deckEl .card{width:44px;height:70px;font-size:15px}}
+</style>
 </head>
 <body>
 <header><h1>Cirulla 51</h1><button class="secondary hidden" id="leaveBtn">Esci</button></header>
@@ -159,7 +168,7 @@ main{padding:6px}
 <div class="panel row" style="justify-content:space-between"><strong id="turnInfo"></strong><span id="deckInfo" class="muted"></span></div>
 <div class="panel"><div class="scores" id="scores"></div></div>
 <div class="panel" id="lastAct"></div>
-<div class="panel table" style="display:block"><div class="felt" id="tab"></div></div>
+<div class="panel table" style="display:block"><div class="board"><div id="deckEl"><div class="card back">51</div><small id="deckN"></small></div><div class="felt" id="tab"></div></div></div>
 <div id="open"></div>
 <div class="panel mine"><div class="row" style="justify-content:space-between"><strong>La tua mano</strong><button id="knockBtn" class="uno hidden">Bussa!</button></div><div class="hand" id="hand"></div></div>
 <details class="panel"><summary>Registro</summary><div class="log" id="log"></div></details>
@@ -433,14 +442,24 @@ function moveFx(){
     const a=mid(el);el.animate([{transform:`translate(${from.x-a.x}px,${from.y-a.y}px) rotate(-25deg) scale(.8)`},{transform:"none"}],{duration:550,easing:"cubic-bezier(.2,.8,.3,1)"});
   }
 }
-function dealFx(els){els.forEach((el,i)=>{const a=mid($("deckInfo")),b=mid(el);el.style.setProperty("--dx",a.x-b.x+"px");el.style.setProperty("--dy",a.y-b.y+"px");el.style.animationDelay=i*110+"ms";el.classList.add("deal")})}
+function dealFx(els,wait){els.forEach((el,i)=>{const a=mid($("deckEl")),b=mid(el);el.style.setProperty("--dx",a.x-b.x+"px");el.style.setProperty("--dy",a.y-b.y+"px");el.style.animationDelay=wait+i*110+"ms";el.classList.add("deal")})}
+function confetti(){
+  const c=document.createElement("div");c.id="confetti";const cols=["#e5c477","#c62f2f","#2f8f4e","#2d5fa8","#fffaf0"];
+  for(let i=0;i<90;i++){const e=document.createElement("span");e.className="cf";e.style.cssText="left:"+Math.random()*100+"%;background:"+cols[i%5]+";animation-duration:"+(2.5+Math.random()*3)+"s;animation-delay:"+Math.random()*1.3+"s";c.appendChild(e)}
+  document.body.appendChild(c);setTimeout(()=>c.remove(),7500);
+}
+function ghostBack(to,delay){
+  const a=mid($("deckEl").firstChild),b=mid(to),g=document.createElement("div");g.className="card back";g.textContent="51";
+  g.style.cssText="position:fixed;margin:0;z-index:40;pointer-events:none;opacity:0;width:44px;height:70px;left:"+(a.x-22)+"px;top:"+(a.y-35)+"px";$("game").appendChild(g);
+  g.animate([{transform:"none",opacity:1},{transform:`translate(${b.x-a.x}px,${b.y-a.y}px) rotate(${Math.random()*40-20}deg) scale(.5)`,opacity:.2}],{duration:520,delay,easing:"cubic-bezier(.3,.7,.3,1)",fill:"forwards"}).onfinish=()=>g.remove();
+}
 function render(){
   if(!G)return;
  pv.tab={};for(const e of $("tab").querySelectorAll("[data-k]"))pv.tab[e.dataset.k]=mid(e);
  const mine=myTurn(),mp=G.players[me],cur=G.players[G.turn];
   $("turnInfo").textContent=G.phase!=="play"?"Fine mano":mine?"Tocca a te":"Turno di "+cur.n;
   $("deckInfo").textContent="Mano "+G.hand+" · mazzo: "+G.d.length+" carte";
-  $("scores").innerHTML=G.teams.map((t,i)=>`<div class="score ${G.phase==="play"&&team(G.turn)===i?"active":""}"><span class="tn">${esc(t.n)}${me>=0&&team(me)===i?" (tu)":""}</span><b>${t.sc}</b><small>scope ${t.scope} · prese ${t.cap.length}</small></div>`).join("");
+  $("scores").innerHTML=G.teams.map((t,i)=>`<div class="score ${G.phase==="play"&&team(G.turn)===i?"active":""}"><span class="av">${esc((t.n||"?").charAt(0).toUpperCase())}</span><span class="tn">${esc(t.n)}${me>=0&&team(me)===i?" (tu)":""}</span><b>${t.sc}</b><span class="bar"><i style="width:${Math.min(100,t.sc/.51)}%"></i></span><small>scope ${t.scope} · prese ${t.cap.length}</small></div>`).join("");
    $("tab").innerHTML=G.tab.length?G.tab.map(c=>`<div class="tc" data-k="${kid(c)}">${cardHTML(c)}</div>`).join(""):'<span class="muted">Tavolo vuoto</span>';
   const l=G.lm;
   $("lastAct").innerHTML=l?`<b>${esc(G.players[l.p].n)}</b>${l.c?cardHTML(l.c):""}<span>${l.got.length?"prende":"cala"}</span>${row(l.got)}${l.scopa?'<b class="sc">SCOPA!</b>':""}`:esc(G.log[0]||"");
@@ -450,7 +469,12 @@ function render(){
   $("knockBtn").classList.toggle("hidden",!(mine&&!mp.k&&accuso(mp.h)));
   $("log").innerHTML=G.log.map(x=>"<div>"+esc(x)+"</div>").join("");
   const ids=mp?mp.h.map(kid):[],fresh=[...$("hand").children].filter(e=>!pv.ids.includes(e.dataset.k));
- if(fresh.length)dealFx(fresh);pv.ids=ids.join();
+ $("deckN").textContent=G.d.length+" carte";$("deckEl").firstChild.style.visibility=G.d.length?"":"hidden";
+ const dk=G.hand+":"+G.d.length,dealt=dk!==pv.dk,wait=dealt&&(G.mv||0)!==pv.mv&&G.mv?1300:0;pv.dk=dk;
+ if(fresh.length)dealFx(fresh,wait);pv.ids=ids.join();
+ if(dealt){const d=$("deckEl");setTimeout(()=>{d.classList.remove("wob");void d.offsetWidth;d.classList.add("wob")},wait);
+  G.players.forEach((x,i)=>{if(i!==me)for(let k=0;k<3;k++)ghostBack($("scores").children[team(i)],wait+(k*G.players.length+i)*110)})}
+ if(G.phase==="over"&&!pv.party)setTimeout(confetti,1200);pv.party=G.phase==="over";
  for(const e of $("tab").querySelectorAll("[data-k]"))if(!pv.tab[e.dataset.k]&&(!G.lm||!G.lm.c||kid(G.lm.c)!==e.dataset.k))e.classList.add("new");
  if((G.mv||0)!==pv.mv){if(G.mv&&G.lm&&G.lm.c){moveFx();$("lastAct").classList.remove("flash");void $("lastAct").offsetWidth;$("lastAct").classList.add("flash")}pv.mv=G.mv||0}
  const end=G.phase!=="play";$("msg").classList.toggle("hidden",!end);
@@ -480,7 +504,7 @@ $("knockBtn").onclick=()=>{
 };
 function showGame(){["setup","lobby"].forEach(x=>$(x).classList.add("hidden"));$("game").classList.remove("hidden");$("leaveBtn").classList.remove("hidden")}
 function leave(){
-  clearTimeout(botT);pv.mv=0;pv.ids="";if(peer){try{peer.destroy()}catch(e){}peer=null}
+  clearTimeout(botT);pv.mv=0;pv.ids="";pv.dk="";pv.party=false;if(peer){try{peer.destroy()}catch(e){}peer=null}
   hostConn=null;conns={};G=null;me=-1;online=false;code="";hostUid="";uid="";members=[];closeAsk();
   ["game","lobby","msg"].forEach(x=>$(x).classList.add("hidden"));$("setup").classList.remove("hidden");$("leaveBtn").classList.add("hidden");
 }
